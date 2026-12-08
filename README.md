@@ -264,55 +264,6 @@ Extra checks worth showing: change the time of an *Assigned* booking so it clash
 trip (booking returns to Pending with a "Reassign needed" alert); try to remove a driver who has an active trip
 (refused); restart the program (data persists).
 
----------------------------------------------------------------------
+-
 
-## 8. Updating your UML diagrams
 
-Add these to your existing diagrams:
-
-* **Use case diagram:** *Validate Input* (include on Register, Book Taxi, Update Booking, Add Driver),
-  *Rate Driver* (Customer), *Update Trip Status* (Driver), *Manage Driver Availability* and
-  *View Ratings* (Admin), *Check Driver Overlap* (include on Assign Driver).
-* **Activity diagram (booking):** after "Enter details" add a decision *"Valid date, time, locations?"* -
-  No: show error and return; Yes: save as Pending. After the admin step add *"Driver free at that time?"*.
-* **Class diagram:** `User` (user_id, username, password_hash, role) generalises `Customer`, `Driver`
-  (availability_status, license_number) and `Admin`; `Booking` (status, date, time) links one `Customer`
-  and 0..1 `Driver`; `Rating` (rating_value, feedback) links one completed `Booking`.
-  Add the layers `*Model`, `*Controller`, `*View` with arrows View -> Controller -> Model.
-
----------------------------------------------------------------------
-
-## 9. Viva cheat sheet
-
-* **Why MVC?** Separation of concerns: change the look without touching SQL, change the database without
-  touching the screens. Each file has one job.
-* **How are passwords protected?** PBKDF2-HMAC-SHA256, 260,000 iterations, random salt per user; only the hash
-  is stored; comparison is constant-time.
-* **How is SQL injection prevented?** Every query uses `%s` placeholders with a parameter tuple; user text is never
-  glued into SQL. Search text is escaped for `LIKE`.
-* **How is double-booking prevented?** `BookingModel.assign_driver` runs in one transaction, locks the booking
-  and driver rows (`SELECT ... FOR UPDATE`) and runs the overlap check before the update, so two admins clicking at
-  the same time cannot both succeed (tested with 6 simultaneous assignments: exactly 1 succeeded).
-* **Why transactions?** Several tables change together (booking + driver status). Either all changes happen or
-  none do.
-* **What does the composite foreign key on `ratings` do?** It forces a rating's customer and driver to be the
-  real customer and driver of that booking - invalid combinations are impossible, even by manual SQL.
-* **How is driver availability kept consistent?** One function, `sync_availability`, recalculates the status
-  after every assign / cancel / complete.
-* **Why `Result` objects?** Views never handle exceptions; controllers turn every failure into a message.
-
----------------------------------------------------------------------
-
-## 10. Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| "Cannot reach MySQL at ..." | Start the MySQL server; check `TAXI_DB_PORT` in `.env` (DBeaver shows the port you used) |
-| "MySQL refused the username or password" | Correct `TAXI_DB_USER` / `TAXI_DB_PASSWORD` in `.env` |
-| "Database 'taxi_booking' does not exist" | Run `schema.sql` in DBeaver (Step 2) or `python setup_database.py` |
-| `ModuleNotFoundError: mysql` | `pip install -r requirements.txt` in the same interpreter VS Code uses |
-| `ModuleNotFoundError: tkinter` (Linux) | `sudo apt install python3-tk` |
-| "Authentication plugin caching_sha2_password" error | Update the package: `pip install -U mysql-connector-python` |
-| Password prompt invisible / not working | Run `create_admin.py` in the VS Code **Terminal**, not the Debug Console |
-| CHECK constraints seem ignored | Your MySQL is older than 8.0.16 - upgrade MySQL |
-| Emoji icons look plain | Cosmetic only; Windows 10/11 shows them with Segoe UI Emoji |
